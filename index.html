@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Line Distribution Maker</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style id="dynamic-font-style">
+        :root { 
+            --main-font: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; 
+            --neon-green: #a3ff12;
+        }
+    </style>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: var(--main-font);
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: #090a0f;
+            color: #ffffff;
+            overflow-x: hidden;
+            min-height: 100vh;
+        }
+
+        /* Фоновые медиа элементы */
+        .media-bg {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            object-fit: cover; z-index: -2; display: none;
+        }
+        .media-overlay {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0, 0, 0, 0.35); 
+            z-index: -1; display: none;
+        }
+
+        .container {
+            width: 100vw;
+            min-height: 100vh;
+            background: rgba(9, 10, 15, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            padding: 20px 15px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .screen { display: none; flex-grow: 1; }
+        .screen.active { display: block; }
+
+        h2 {
+            margin-bottom: 25px; text-align: center; font-weight: 700;
+            text-transform: uppercase; letter-spacing: 2px; font-size: 18px;
+            color: rgba(255, 255, 255, 0.95);
+        }
+
+        label {
+            font-size: 12px; color: rgba(255, 255, 255, 0.6); display: block;
+            margin-bottom: 6px; text-transform: uppercase; letter-spacing: 1px;
+            font-weight: 600;
+        }
+
+        input[type="number"], input[type="text"], select {
+            width: 100%; padding: 16px; margin-bottom: 15px; border-radius: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            background: rgba(255, 255, 255, 0.08);
+            color: white; font-size: 16px; outline: none;
+        }
+
+        input:focus { border-color: var(--neon-green); }
+
+        .row-inputs { display: grid; grid-template-columns: 1fr 60px; gap: 12px; margin-bottom: 10px; }
+
+        .file-input-wrapper { position: relative; display: inline-block; width: 100%; }
+        .btn-file {
+            background: rgba(255, 255, 255, 0.05); color: rgba(255,255,255,0.8);
+            padding: 16px; border-radius: 14px; font-size: 14px; text-align: center;
+            cursor: pointer; display: block; border: 1px dashed rgba(255, 255, 255, 0.25);
+            font-weight: 600;
+        }
+        .file-input-wrapper input[type=file] {
+            font-size: 100px; position: absolute; left: 0; top: 0; opacity: 0; cursor: pointer;
+        }
+
+        .color-picker-mobile-fix {
+            width: 100%; height: 52px; border-radius: 14px;
+            border: 1px solid rgba(255,255,255,0.2);
+            overflow: hidden; cursor: pointer; position: relative;
+        }
+        .color-picker-mobile-fix input[type="color"] {
+            position: absolute; top: -5px; left: -5px; width: calc(100% + 10px); height: calc(100% + 10px);
+            border: none; cursor: pointer; background: none;
+        }
+
+        button {
+            width: 100%; padding: 18px; margin-top: 10px; border-radius: 14px; border: none;
+            background: #ffffff; color: #000; font-size: 15px; font-weight: 700;
+            text-transform: uppercase; letter-spacing: 1px; cursor: pointer;
+        }
+
+        .btn-submit { background: var(--neon-green); color: black; box-shadow: 0 4px 15px rgba(163, 255, 18, 0.2); }
+        .btn-back { background: transparent; color: rgba(255,255,255,0.5); font-size: 13px; }
+
+        .members-scroll-box { max-height: 45vh; overflow-y: auto; margin-bottom: 15px; padding-right: 5px; }
+
+        .member-form-card, .track-meta-box {
+            background: rgba(255, 255, 255, 0.04); padding: 18px; border-radius: 20px;
+            margin-bottom: 15px; border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .member-form-card h4 { font-size: 14px; color: var(--neon-green); margin-bottom: 12px; text-transform: uppercase; }
+
+        .chart-box { display: flex; justify-content: center; margin-bottom: 30px; margin-top: 10px; }
+        .circle-display {
+            width: 180px; height: 180px; border-radius: 50%; background: rgba(255,255,255,0.05);
+            box-shadow: 0 15px 35px rgba(0,0,0,0.8); display: flex; justify-content: center; align-items: center;
+        }
+
+        .list-wrapper { position: relative; margin-bottom: 25px; }
+
+        .animated-row {
+            position: absolute; left: 0; right: 0; background: transparent;
+            display: flex; align-items: center; padding: 0 5px; cursor: pointer;
+            user-select: none; touch-action: manipulation;
+            transition: transform 0.4s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.4s ease, filter 0.4s ease;
+        }
+
+        .avatar-container-block {
+            position: relative; width: 56px; height: 56px; margin-right: 18px;
+            display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+            transition: width 0.3s ease, margin 0.3s ease, opacity 0.3s ease, transform 0.3s ease;
+        }
+
+        /* Логика скрытия аватарок */
+        .hide-avatars .avatar-container-block {
+            width: 0 !important; margin-right: 0 !important; opacity: 0 !important; transform: scale(0) !important; pointer-events: none;
+        }
+
+        .avatar-frame {
+            width: 48px; height: 48px; border-radius: 50%; object-fit: cover;
+            background: #14151f; border: 2px solid rgba(255, 255, 255, 0.2);
+            z-index: 2; pointer-events: auto; transition: border-color 0.4s ease; 
+        }
+
+        .avatar-ring-outer {
+            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            border: 2px solid rgba(255, 255, 255, 0.1); border-radius: 50%; z-index: 1; transition: all 0.4s ease; 
+        }
+
+        .animated-row.active .avatar-ring-outer {
+            border-color: var(--member-color); box-shadow: 0 0 16px var(--member-color), inset 0 0 12px var(--member-color);
+        }
+        
+        .animated-row.active .avatar-frame { border-color: var(--member-color); }
+        .animated-row.disabled-member { opacity: 0.2; filter: grayscale(100%); }
+
+        .row-data-right-side { display: flex; flex-direction: column; flex-grow: 1; justify-content: center; pointer-events: none; }
+        .row-header-line { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 8px; }
+
+        .label-name { font-weight: 700; font-size: 15px; letter-spacing: 0.5px; color: #ffffff; text-transform: uppercase; }
+        
+        /* Новый блок для статистики справа */
+        .stats-wrapper { display: flex; align-items: center; gap: 8px; }
+        .label-time { font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, 0.6); font-variant-numeric: tabular-nums; }
+        .divider { color: rgba(255, 255, 255, 0.2); font-size: 13px; }
+        .label-percent { font-size: 15px; color: #ffffff; font-weight: 700; }
+
+        .bar-container {
+            width: 100%; height: 6px; background: rgba(255,255,255,0.1); 
+            border-radius: 0 6px 6px 0; overflow: visible; position: relative;
+        }
+
+        .bar-filler {
+            position: absolute; top: 0; left: 0; bottom: 0; width: 0%;
+            border-radius: 0 6px 6px 0; transition: width 0.1s linear, box-shadow 0.3s ease;
+        }
+
+        /* Эффект подсветки самой шкалы при пении */
+        .animated-row.active .bar-filler {
+            box-shadow: 0 0 15px 2px var(--member-color), inset 0 0 5px var(--member-color);
+            z-index: 5;
+        }
+
+        .secondary-controls-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 12px; margin-bottom: 25px;
+        }
+
+        .sec-btn {
+            background: rgba(255,255,255,0.05); border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 14px; padding: 20px 10px; position: relative; text-align: center;
+            font-size: 13px; font-weight: 700; text-transform: uppercase; cursor: pointer;
+            user-select: none; touch-action: manipulation; transition: all 0.4s ease; 
+        }
+
+        .sec-btn span { z-index: 2; position: relative; pointer-events: none; }
+
+        .sec-btn.active {
+            border-color: var(--member-color); background: rgba(255, 255, 255, 0.1);
+            box-shadow: 0 0 15px rgba(255, 255, 255, 0.08), inset 0 0 10px rgba(255, 255, 255, 0.05);
+        }
+        .sec-btn.disabled-member { opacity: 0.2; filter: grayscale(100%); }
+
+        .sec-btn-flag {
+            position: absolute; top: 8px; right: 8px; width: 22px; height: 22px;
+            background: rgba(255, 255, 255, 0.15); color: rgba(255,255,255,0.9);
+            border-radius: 6px; display: flex; align-items: center; justify-content: center;
+            font-size: 12px; z-index: 5; transition: all 0.2s;
+        }
+        .sec-btn-flag:active { background: rgba(255, 255, 255, 0.3); transform: scale(0.9); }
+
+        .section-label {
+            margin-bottom: 12px; font-size: 12px; color: var(--neon-green);
+            display: block; text-transform: uppercase; letter-spacing: 1.5px; font-weight: 800;
+        }
+
+        .control-panel-box {
+            background: rgba(0, 0, 0, 0.5); border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 20px; padding: 18px; margin-bottom: 25px;
+        }
+
+        .control-panel-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 12px; }
+        .panel-row-layout { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 12px; }
+
+        .control-btn {
+            background: rgba(255,255,255,0.08); border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 14px; padding: 16px; display: flex; align-items: center; justify-content: center;
+            cursor: pointer; transition: all 0.2s ease; width: 100%; margin-top: 0; color: #ffffff;
+            font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; touch-action: manipulation;
+        }
+        .control-btn.active { border-color: var(--neon-green); color: var(--neon-green); background: rgba(163, 255, 18, 0.1); }
+        .control-btn.btn-rework { color: #ff4a4a; border-color: rgba(255, 74, 74, 0.3); }
+
+        .media-timeline-container { display: flex; align-items: center; gap: 12px; margin-top: 15px; }
+        .media-btn { width: 50px; padding: 12px; font-size: 16px; flex-shrink: 0; }
+
+        .slider-container-box {
+            background: rgba(255,255,255,0.05); border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 14px; padding: 15px 18px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px;
+        }
+        .slider-container-box span { font-size: 12px; font-weight: 700; color: var(--neon-green); text-transform: uppercase; letter-spacing: 1px; }
+
+        .slider-input {
+            -webkit-appearance: none; width: 60%; height: 8px; background: rgba(255, 255, 255, 0.15); border-radius: 4px; outline: none;
+        }
+        .slider-input::-webkit-slider-thumb {
+            -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: #ffffff; cursor: pointer; box-shadow: 0 0 10px rgba(0,0,0,0.5);
+        }
+
+        .config-bar {
+            background: rgba(255, 255, 255, 0.05); padding: 16px; border-radius: 18px;
+            margin-top: 20px; border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .config-row { display: flex; align-items: center; justify-content: space-between; }
+        .config-row span { font-size: 12px; color: rgba(255,255,255,0.6); font-weight: 700; text-transform: uppercase;}
+        .font-selector {
+            width: 55%; padding: 10px; margin: 0; border-radius: 10px; font-size: 13px;
+            background: rgba(0,0,0,0.5); color: white; border: 1px solid rgba(255,255,255,0.2);
+        }
+    </style>
+</head>
+<body>
+
+<video id="bgVideo" class="media-bg" autoplay loop muted playsinline></video>
+<img id="bgImage" class="media-bg">
+<div id="bgOverlay" class="media-overlay"></div>
+
+<div class="container">
+
+    <div id="screen1" class="screen active">
+        <h2>Line Distribution</h2>
+        <label for="memberCount">Number of Members</label>
+        <input type="number" id="memberCount" min="1" max="12" value="6">
+        <button class="btn-submit" onclick="buildEditorScreen()">Configure Members</button>
+    </div>
+
+    <div id="screen2" class="screen">
+        <h2>Group Profiles</h2>
+        <div class="track-meta-box">
+            <div style="display: grid; grid-template-columns: 1fr 60px; gap: 12px;">
+                <div>
+                    <label>Song Title</label>
+                    <input type="text" id="songTitleInput" value="LOVE DIVE">
+                </div>
+                <div>
+                    <label>Color</label>
+                    <div class="color-picker-mobile-fix" id="songColorWrapper">
+                        <input type="color" id="songColorInput" value="#ffffff">
+                    </div>
+                </div>
+            </div>
+            <label>Group Name</label>
+            <input type="text" id="groupNameInput" value="IVE">
+        </div>
+        <div class="members-scroll-box" id="editorContainer"></div>
+        <button class="btn-submit" onclick="compileAndLaunchDistribution()">Launch Tracker</button>
+        <button class="btn-back" onclick="navigateScreen('screen1')">← Adjust Count</button>
+    </div>
+
+    <div id="screen3" class="screen">
+        
+        <div class="chart-box">
+            <div class="circle-display" id="pieChart"></div>
+        </div>
+
+        <div class="list-wrapper" id="sortListWrapper"></div>
+        
+        <label class="section-label">Media & Timeline</label>
+        <div class="control-panel-box">
+            <div class="file-input-wrapper">
+                <span class="btn-file" id="mediaUploadLabel">Upload MP3 / Video / Photo Background</span>
+                <input type="file" accept="audio/*, video/*, image/*" id="mediaUpload" onchange="loadMedia(this)">
+            </div>
+            
+            <div id="mediaControls" class="media-timeline-container" style="display: none;">
+                <button class="control-btn media-btn" onclick="toggleMediaPlay()">⏯</button>
+                <button class="control-btn media-btn" onclick="resetMedia()">⏮</button>
+                <input type="range" id="mediaTimeline" class="slider-input" style="flex-grow: 1; width: auto;" value="0" step="0.1" oninput="seekMedia(this.value)">
+                <span id="mediaTimeDisplay" style="font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 40px; text-align: right;">0:00</span>
+            </div>
+        </div>
+
+        <label class="section-label">Member Controls</label>
+        <div id="secondaryControls" class="secondary-controls-grid"></div>
+
+        <label class="section-label">Main System</label>
+        <div class="control-panel-box">
+            <div class="slider-container-box">
+                <span>Line Size:</span>
+                <input type="range" id="heightSlider" class="slider-input" min="30" max="150" value="85" oninput="adjustRowHeights()">
+            </div>
+
+            <div class="control-panel-grid">
+                <button id="toggleSortBtn" class="control-btn active" onclick="toggleAutosort()">Auto-Sort: ON</button>
+                <button id="toggleAvatarsBtn" class="control-btn" onclick="toggleAvatars()">Hide Avatars</button>
+            </div>
+
+            <div class="panel-row-layout">
+                <button class="control-btn" id="maxTimeBtn" onclick="editMaxTime()">Max: 0.0</button>
+                <button class="control-btn btn-rework" onclick="globalFreeze()">Rework</button>
+                <button class="control-btn" onclick="resetMetrics()">Reset</button>
+            </div>
+        </div>
+
+        <div style="margin-bottom: 20px;">
+            <button class="btn-submit" style="margin-top: 0; border-radius: 16px;" onclick="navigateScreen('screen2')">Save Group</button>
+            <div class="config-bar">
+                <div class="config-row">
+                    <span>Typography</span>
+                    <select id="fontSelect" class="font-selector" onchange="changeGlobalFont(this.value)">
+                        <option value="'Inter', sans-serif">Inter Minimal</option>
+                        <option value="-apple-system, BlinkMacSystemFont, sans-serif">SF Pro Compact</option>
+                        <option value="'Orbitron', sans-serif">Futuristic UI</option>
+                        <option value="'Montserrat', sans-serif">Bold Geometric</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    let members = [];
+    let activeMemberIds = []; 
+    let disabledMemberIds = []; 
+    let mainLoopInterval = null;
+    let totalAccumulatedTime = 0;
+    
+    let isAutosortOn = true;
+    let avatarsHidden = false;
+    let currentRowHeight = 85; 
+    const ROW_GAP = 12; 
+    let customMaxTime = null;
+
+    let globalMedia = null;
+    let isVideo = false;
+
+    function navigateScreen(id) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        window.scrollTo(0, 0);
+    }
+
+    function changeGlobalFont(fontName) {
+        document.getElementById('dynamic-font-style').innerHTML = `:root { --main-font: ${fontName}; --neon-green: #a3ff12; }`;
+    }
+
+    function buildEditorScreen() {
+        const count = parseInt(document.getElementById('memberCount').value) || 1;
+        const container = document.getElementById('editorContainer');
+        container.innerHTML = '';
+
+        const nativeNames = ['Wonyoung', 'Yujin', 'Leeseo', 'Gaeul', 'Rei', 'Liz'];
+        const nativeColors = ['#ff4081', '#2962ff', '#00bcd4', '#4caf50', '#ffeb3b', '#ff9800'];
+
+        for (let i = 0; i < count; i++) {
+            const defaultName = nativeNames[i] || `Member ${i + 1}`;
+            const defaultColor = nativeColors[i % nativeColors.length];
+
+            container.innerHTML += `
+                <div class="member-form-card" data-id="${i}">
+                    <h4>Profile #${i + 1}</h4>
+                    <label>Name</label>
+                    <input type="text" class="input-name" value="${defaultName}">
+                    
+                    <div class="row-inputs">
+                        <div class="file-input-wrapper">
+                            <span class="btn-file" id="fileLabel-${i}">Upload Avatar</span>
+                            <input type="file" accept="image/*" onchange="processImageFile(this, ${i})">
+                        </div>
+                        <div class="color-picker-mobile-fix" style="background-color: ${defaultColor};" onclick="this.querySelector('input').click();">
+                            <input type="color" class="input-color" value="${defaultColor}" onchange="this.parentElement.style.backgroundColor = this.value;">
+                        </div>
+                    </div>
+                    <input type="hidden" class="input-img-data" value="">
+                </div>
+            `;
+        }
+        navigateScreen('screen2');
+    }
+
+    function processImageFile(input, index) {
+        if (input.files && input.files[0]) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const card = document.querySelector(`.member-form-card[data-id="${index}"]`);
+                card.querySelector('.input-img-data').value = e.target.result;
+                document.getElementById(`fileLabel-${index}`).innerText = "✓ Loaded";
+            };
+            reader.readAsDataURL(input.files[0]);
+        }
+    }
+
+    function loadMedia(input) {
+        const file = input.files[0];
+        if(!file) return;
+        
+        const url = URL.createObjectURL(file);
+        const type = file.type;
+        
+        let shortName = file.name;
+        if(shortName.length > 20) shortName = shortName.substring(0, 17) + '...';
+        document.getElementById('mediaUploadLabel').innerText = "✓ " + shortName;
+        
+        const bgVideo = document.getElementById('bgVideo');
+        const bgImage = document.getElementById('bgImage');
+        const bgOverlay = document.getElementById('bgOverlay');
+        const mediaControls = document.getElementById('mediaControls');
+        
+        if(globalMedia && !isVideo) globalMedia.pause();
+        
+        if(type.startsWith('image/')) {
+            bgImage.src = url; bgImage.style.display = 'block';
+            bgVideo.style.display = 'none'; bgOverlay.style.display = 'block';
+            globalMedia = null; mediaControls.style.display = 'none';
+        } else if(type.startsWith('video/')) {
+            bgVideo.src = url; bgVideo.style.display = 'block'; bgVideo.muted = false;
+            bgImage.style.display = 'none'; bgOverlay.style.display = 'block';
+            globalMedia = bgVideo; isVideo = true; mediaControls.style.display = 'flex';
+            setupMediaTimeline();
+        } else if(type.startsWith('audio/')) {
+            bgImage.style.display = 'none'; bgVideo.style.display = 'none'; bgOverlay.style.display = 'none';
+            if(!globalMedia || isVideo) { globalMedia = new Audio(url); isVideo = false; } 
+            else { globalMedia.src = url; }
+            mediaControls.style.display = 'flex'; setupMediaTimeline();
+        }
+    }
+
+    function setupMediaTimeline() {
+        if(!globalMedia) return;
+        globalMedia.ontimeupdate = () => {
+            document.getElementById('mediaTimeline').value = globalMedia.currentTime;
+            document.getElementById('mediaTimeDisplay').innerText = formatTime(globalMedia.currentTime);
+        };
+        globalMedia.onloadedmetadata = () => {
+            document.getElementById('mediaTimeline').max = globalMedia.duration;
+        };
+    }
+
+    function formatTime(sec) {
+        const m = Math.floor(sec / 60); const s = Math.floor(sec % 60);
+        return `${m}:${s < 10 ? '0':''}${s}`;
+    }
+
+    function toggleMediaPlay() {
+        if(!globalMedia) return;
+        if(globalMedia.paused) globalMedia.play(); else globalMedia.pause();
+    }
+
+    function resetMedia() {
+        if(!globalMedia) return;
+        globalMedia.currentTime = 0; if(globalMedia.paused) globalMedia.play();
+    }
+
+    function seekMedia(val) {
+        if(!globalMedia) return;
+        globalMedia.currentTime = val;
+    }
+
+    function compileAndLaunchDistribution() {
+        members = []; totalAccumulatedTime = 0; activeMemberIds = []; disabledMemberIds = [];
+        customMaxTime = null; clearInterval(mainLoopInterval);
+
+        const cards = document.querySelectorAll('.member-form-card');
+        cards.forEach((card, idx) => {
+            const rawImg = card.querySelector('.input-img-data').value;
+            const defaultSvg = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'><rect width='48' height='48' fill='%2312131a'/><text x='50%25' y='55%25' fill='rgba(255,255,255,0.4)' font-size='18' font-family='sans-serif' font-weight='bold' text-anchor='middle' dominant-baseline='middle'>?</text></svg>";
+            
+            members.push({
+                id: idx,
+                name: card.querySelector('.input-name').value || `Member ${idx + 1}`,
+                color: card.querySelector('.input-color').value,
+                img: rawImg || defaultSvg,
+                time: 0, initialOrder: idx 
+            });
+        });
+
+        setupDOMStructure();
+        navigateScreen('screen3');
+    }
+
+    function toggleAvatars() {
+        avatarsHidden = !avatarsHidden;
+        const btn = document.getElementById('toggleAvatarsBtn');
+        if (avatarsHidden) {
+            btn.innerText = "Show Avatars"; btn.classList.add('active');
+        } else {
+            btn.innerText = "Hide Avatars"; btn.classList.remove('active');
+        }
+        adjustRowHeights(); 
+    }
+
+    function bindMultiTouchEvents(element, id) {
+        let touchHandled = false;
+        element.addEventListener('touchstart', (e) => { e.preventDefault(); triggerStream(id); touchHandled = true; }, { passive: false });
+        element.addEventListener('mousedown', (e) => { if (touchHandled) { touchHandled = false; return; } triggerStream(id); });
+    }
+
+    function setupDOMStructure() {
+        const wrapper = document.getElementById('sortListWrapper');
+        const secControls = document.getElementById('secondaryControls');
+        wrapper.innerHTML = ''; secControls.innerHTML = '';
+
+        members.forEach((member) => {
+            const rowNode = document.createElement('div');
+            rowNode.className = 'animated-row'; rowNode.id = `row-${member.id}`;
+            rowNode.style.setProperty('--member-color', member.color);
+            rowNode.innerHTML = `
+                <div class="avatar-container-block">
+                    <div class="avatar-ring-outer"></div>
+                    <img src="${member.img}" class="avatar-frame" id="av-btn-${member.id}">
+                </div>
+                <div class="row-data-right-side">
+                    <div class="row-header-line">
+                        <span class="label-name">${member.name}</span>
+                        <div class="stats-wrapper">
+                            <span class="label-time" id="time-${member.id}">0.0s</span>
+                            <span class="divider">|</span>
+                            <span class="label-percent" id="percent-${member.id}">0.0%</span>
+                        </div>
+                    </div>
+                    <div class="bar-container">
+                        <div class="bar-filler" id="fill-${member.id}" style="background-color: ${member.color};"></div>
+                    </div>
+                </div>
+            `;
+            wrapper.appendChild(rowNode);
+
+            const secNode = document.createElement('div');
+            secNode.className = 'sec-btn'; secNode.id = `sec-btn-${member.id}`;
+            secNode.style.setProperty('--member-color', member.color);
+            secNode.innerHTML = `<div class="sec-btn-flag" id="sec-flag-${member.id}">✖</div><span style="color: ${member.color}">${member.name}</span>`;
+            secControls.appendChild(secNode);
+
+            const avAction = (e) => { e.preventDefault(); e.stopPropagation(); toggleDisableMember(member.id); };
+            rowNode.querySelector(`#av-btn-${member.id}`).addEventListener('touchstart', avAction, { passive: false });
+            rowNode.querySelector(`#av-btn-${member.id}`).addEventListener('mousedown', avAction);
+
+            const flagAction = (e) => { e.preventDefault(); e.stopPropagation(); toggleDisableMember(member.id); };
+            secNode.querySelector(`#sec-flag-${member.id}`).addEventListener('touchstart', flagAction, { passive: false });
+            secNode.querySelector(`#sec-flag-${member.id}`).addEventListener('mousedown', flagAction);
+
+            bindMultiTouchEvents(rowNode, member.id);
+            bindMultiTouchEvents(secNode, member.id);
+        });
+        
+        adjustRowHeights(); sortAndAnimateRows(); refreshVisualStates();
+    }
+
+    function toggleDisableMember(id) {
+        const disIndex = disabledMemberIds.indexOf(id);
+        if (disIndex > -1) disabledMemberIds.splice(disIndex, 1);
+        else {
+            disabledMemberIds.push(id);
+            const actIndex = activeMemberIds.indexOf(id);
+            if (actIndex > -1) activeMemberIds.splice(actIndex, 1);
+        }
+        if (activeMemberIds.length === 0) clearInterval(mainLoopInterval); 
+        else initiateEngine();
+        
+        applySelectionBorders(); 
+        sortAndAnimateRows();
+        refreshVisualStates();
+    }
+
+    function adjustRowHeights() {
+        currentRowHeight = parseInt(document.getElementById('heightSlider').value);
+        const wrapper = document.getElementById('sortListWrapper');
+        wrapper.style.height = `${members.length * (currentRowHeight + ROW_GAP)}px`;
+        
+        // Авто-скрытие если высота < 55, или если нажата кнопка ручного скрытия
+        if (avatarsHidden || currentRowHeight < 55) {
+            wrapper.classList.add('hide-avatars');
+        } else {
+            wrapper.classList.remove('hide-avatars');
+        }
+
+        members.forEach(m => {
+            const row = document.getElementById(`row-${m.id}`);
+            if (row) row.style.height = `${currentRowHeight}px`;
+        });
+        sortAndAnimateRows();
+    }
+
+    function toggleAutosort() {
+        isAutosortOn = !isAutosortOn;
+        const btn = document.getElementById('toggleSortBtn');
+        if (isAutosortOn) { btn.innerText = "Auto-Sort: ON"; btn.classList.add('active'); } 
+        else { btn.innerText = "Auto-Sort: OFF"; btn.classList.remove('active'); }
+        sortAndAnimateRows();
+    }
+    
+    function editMaxTime() {
+        let currentDisplayMax = customMaxTime !== null ? customMaxTime : Math.max(...members.map(m => m.time), 0);
+        let input = prompt("Введи новое максимальное время (в секундах). Оставь пустым для авто:", currentDisplayMax.toFixed(1));
+        if (input === "" || input === null) customMaxTime = null;
+        else { let parsed = parseFloat(input); if (!isNaN(parsed) && parsed > 0) customMaxTime = parsed; }
+        updateMaxTimeDisplay(); refreshVisualStates();
+    }
+    
+    function updateMaxTimeDisplay() {
+        let autoMax = 0; members.forEach(m => { if(m.time > autoMax) autoMax = m.time; });
+        let displayMax = customMaxTime !== null ? customMaxTime : autoMax;
+        document.getElementById('maxTimeBtn').innerText = `Max: ${displayMax.toFixed(1)}`;
+    }
+
+    function triggerStream(id) {
+        if (disabledMemberIds.includes(id)) return;
+        const index = activeMemberIds.indexOf(id);
+        if (index > -1) activeMemberIds.splice(index, 1); 
+        else activeMemberIds.push(id);
+        
+        if (activeMemberIds.length > 0) initiateEngine();
+        else { clearInterval(mainLoopInterval); sortAndAnimateRows(); }
+        
+        refreshVisualStates();
+        applySelectionBorders();
+    }
+
+    function initiateEngine() {
+        clearInterval(mainLoopInterval);
+        const engineStep = 0.04;
+        mainLoopInterval = setInterval(() => {
+            if (activeMemberIds.length > 0) {
+                activeMemberIds.forEach(id => {
+                    const target = members.find(m => m.id === id);
+                    target.time += engineStep; totalAccumulatedTime += engineStep;
+                    document.getElementById(`time-${id}`).innerText = `${target.time.toFixed(1)}s`;
+                });
+                updateMaxTimeDisplay(); sortAndAnimateRows(); refreshVisualStates();
+            }
+        }, engineStep * 1000);
+    }
+
+    function sortAndAnimateRows() {
+        let displayRankings = isAutosortOn ? [...members].sort((a, b) => b.time - a.time) : [...members].sort((a, b) => a.initialOrder - b.initialOrder);
+        displayRankings.forEach((member, targetRankIndex) => {
+            const element = document.getElementById(`row-${member.id}`);
+            if (element) element.style.transform = `translateY(${targetRankIndex * (currentRowHeight + ROW_GAP)}px)`;
+        });
+    }
+
+    function refreshVisualStates() {
+        const peakTime = customMaxTime !== null ? customMaxTime : Math.max(...members.map(m => m.time), 0.01);
+        members.forEach(m => {
+            const individualPercent = totalAccumulatedTime > 0 ? ((m.time / totalAccumulatedTime) * 100).toFixed(1) : '0.0';
+            const horizontalBarScale = Math.min((m.time / peakTime) * 100, 100);
+            const filler = document.getElementById(`fill-${m.id}`);
+            const textPercent = document.getElementById(`percent-${m.id}`);
+            if (filler) filler.style.width = `${horizontalBarScale}%`;
+            if (textPercent) textPercent.innerText = `${individualPercent}%`;
+            
+            // Защита от багов, чтобы время тоже всегда было актуальным при рефреше
+            const timeElement = document.getElementById(`time-${m.id}`);
+            if (timeElement) timeElement.innerText = `${m.time.toFixed(1)}s`;
+        });
+        drawPieWheel();
+    }
+
+    function drawPieWheel() {
+        const chartBox = document.getElementById('pieChart');
+        if (totalAccumulatedTime === 0) {
+            chartBox.innerHTML = `<svg viewBox="-1.05 -1.05 2.1 2.1" style="transform: rotate(-90deg);"><circle r="1" cx="0" cy="0" fill="rgba(255,255,255,0.08)" /></svg>`;
+            return;
+        }
+
+        let sliceProgress = 0;
+        let normalSlices = '';
+        let activeSlices = '';
+
+        let pieMembers = [...members].filter(m => m.time > 0).sort((a, b) => b.time - a.time);
+
+        pieMembers.forEach(m => {
+            const percent = m.time / totalAccumulatedTime;
+            const isActive = activeMemberIds.includes(m.id);
+            
+            if (percent >= 0.999) {
+                if (isActive) {
+                    activeSlices += `<circle r="1" cx="0" cy="0" fill="${m.color}" stroke="#ffffff" stroke-width="0.06" />`;
+                } else {
+                    normalSlices += `<circle r="1" cx="0" cy="0" fill="${m.color}" />`;
+                }
+                return;
+            }
+
+            const startX = Math.cos(2 * Math.PI * sliceProgress); const startY = Math.sin(2 * Math.PI * sliceProgress);
+            sliceProgress += percent;
+            const endX = Math.cos(2 * Math.PI * sliceProgress); const endY = Math.sin(2 * Math.PI * sliceProgress);
+            const largeArcFlag = percent > 0.5 ? 1 : 0;
+            const pathData = `M 0 0 L ${startX} ${startY} A 1 1 0 ${largeArcFlag} 1 ${endX} ${endY} Z`;
+
+            if (isActive) {
+                activeSlices += `<path d="${pathData}" fill="${m.color}" stroke="#ffffff" stroke-width="0.06" stroke-linejoin="round" />`;
+            } else {
+                normalSlices += `<path d="${pathData}" fill="${m.color}" />`;
+            }
+        });
+
+        chartBox.innerHTML = `<svg viewBox="-1.05 -1.05 2.1 2.1" style="transform: rotate(-90deg); overflow: visible;">
+            ${normalSlices}
+            ${activeSlices}
+        </svg>`;
+    }
+
+    function applySelectionBorders() {
+        members.forEach(m => {
+            const row = document.getElementById(`row-${m.id}`);
+            const secBtn = document.getElementById(`sec-btn-${m.id}`); 
+            const isSinging = activeMemberIds.includes(m.id);
+            const isDisabled = disabledMemberIds.includes(m.id);
+
+            if (row) {
+                if (isDisabled) { row.classList.add('disabled-member'); row.classList.remove('active'); } 
+                else { row.classList.remove('disabled-member'); if (isSinging) row.classList.add('active'); else row.classList.remove('active'); }
+            }
+            if (secBtn) {
+                if (isDisabled) { secBtn.classList.add('disabled-member'); secBtn.classList.remove('active'); } 
+                else { secBtn.classList.remove('disabled-member'); if (isSinging) secBtn.classList.add('active'); else secBtn.classList.remove('active'); }
+            }
+        });
+    }
+
+    function globalFreeze() {
+        activeMemberIds = []; 
+        clearInterval(mainLoopInterval);
+        applySelectionBorders(); 
+        sortAndAnimateRows();
+        refreshVisualStates();
+    }
+
+    function resetMetrics() {
+        globalFreeze(); totalAccumulatedTime = 0; disabledMemberIds = []; customMaxTime = null; 
+        members.forEach(m => m.time = 0);
+        document.getElementById('maxTimeBtn').innerText = 'Max: 0.0';
+        setupDOMStructure(); applySelectionBorders();
+    }
+</script>
+
+</body>
+</html>
